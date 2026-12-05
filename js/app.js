@@ -6,11 +6,15 @@ let S={};
 try{const r=localStorage.getItem(KEY);if(r)S=JSON.parse(r)||{};}catch(e){}
 // st: 知識問題ごと [正解, 解答]／dr: 分野ごとの計算／gp: 計算パターンごと／tp: 項目ごと
 // mk: チェックした問題（知識は "k番号"、計算は問題そのものを保存）／gl: 計算パターンごとの直近の正誤（1/0）／srs: 知識問題の復習 [段階, 次に出す日]／log: 直近の解答 [分野, 正誤]／mock: 模試の記録／cur: 途中の模試
-["st","dr","gp","tp","srs","gl","mk"].forEach(k=>S[k]=S[k]||{});["log","mock","wrong"].forEach(k=>S[k]=S[k]||[]);
+function initS(){["st","dr","gp","tp","srs","gl","mk"].forEach(k=>S[k]=S[k]||{});["log","mock","wrong"].forEach(k=>S[k]=S[k]||[]);}
+initS();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
 const today=()=>{const d=new Date();return Math.floor((d.getTime()-d.getTimezoneOffset()*60000)/864e5);};
 // 旧版の「間違えた問題」は今日の復習に移す
-S.wrong.forEach(id=>{if(!S.srs[id])S.srs[id]=[0,today()];});S.wrong=[];
+function migrate(){S.wrong.forEach(id=>{if(!S.srs[id])S.srs[id]=[0,today()];});S.wrong=[];}
+migrate();
+// 記録をブラウザーに消されにくくする（対応しているブラウザーだけ。断られても今までどおり動く）
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});}catch(e){}
 
 Q.forEach((q,i)=>q.id=i);
 const $=id=>document.getElementById(id);
@@ -103,8 +107,31 @@ function home(){
     <button class="fbtn" onclick="start({mode:'g',fid:'${f.id}',n:10})">計算 ${ng}種<b>${pc(d[0],d[1])}</b></button></div>
     <div class="row chips">${filterBtns({fid:f.id},"chip")}</div></div>`;
   });
-  h+=`<button class="link" onclick="resetAll()">成績をリセット</button><span id="rs" class="small"></span>`;
+  h+=`<button class="link" onclick="go('backup')">記録の引き継ぎ・控え</button><br><button class="link" onclick="resetAll()">成績をリセット</button><span id="rs" class="small"></span>`;
   $("home").innerHTML=h;
+}
+// ---------- 記録の引き継ぎ（機種変更・別のブラウザーへ／念のための控え） ----------
+const toCode=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+const fromCode=t=>JSON.parse(decodeURIComponent(escape(atob(String(t).replace(/\s+/g,"")))));
+function backup(){
+  $("backup").innerHTML=`<button class="link" onclick="go('home')">← 学習へ</button>
+  <div class="card"><p style="margin:0 0 6px"><b>記録の引き継ぎ・控え</b></p>
+   <p class="small" style="margin:0 0 8px">成績はこの端末のブラウザーの中にだけ保存されています。「コードを作る」で出た文字列をコピーし、新しい端末のこの画面に貼り付けて「読み込む」を押すと、記録を移せます。メモアプリなどに貼っておけば、念のための控えにもなります。</p>
+   <button class="big sec" id="bk">コードを作る</button>
+   <textarea id="bkt" rows="4" placeholder="ここにコードが出ます／新しい端末ではここに貼り付け" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+   <div class="row"><button class="big sec" id="cp">コピー</button><button class="big sec" id="rd">読み込む</button></div>
+   <p class="small" id="bkm" style="margin:4px 0 0"></p></div>`;
+  const msg=t=>$("bkm").textContent=t,rd=$("rd"),disarm=()=>{delete rd.dataset.arm;rd.textContent="読み込む";};
+  $("bkt").oninput=disarm;
+  $("bk").onclick=()=>{$("bkt").value=toCode(S);disarm();msg("コードを作りました。全部コピーして、新しい端末や控えに貼り付けてください。");};
+  $("cp").onclick=()=>{const t=$("bkt");if(!t.value){msg("先に「コードを作る」を押してください。");return;}t.select();const done=()=>msg("コピーしました。");try{navigator.clipboard.writeText(t.value).then(done,()=>{document.execCommand("copy");done();});}catch(e){document.execCommand("copy");done();}};
+  rd.onclick=()=>{
+    let o;try{o=fromCode($("bkt").value);if(!o||typeof o!=="object"||!o.st||typeof o.st!=="object")throw 0;}
+    catch(e){disarm();msg("コードを読み込めませんでした。途中で切れずに全部コピーできているか確かめてください。");return;}
+    if(!rd.dataset.arm){rd.dataset.arm=1;rd.textContent="もう一度押すと読み込みます";
+      msg(`このコードの記録（解いた知識問題 ${Object.keys(o.st).length}問・模擬試験 ${(o.mock||[]).length}回）で、この端末の今の記録（${Object.keys(S.st).length}問・${S.mock.length}回）を置き換えます。`);return;}
+    S=o;initS();migrate();save();disarm();msg("読み込みました。");
+  };
 }
 let confirmReset=false;
 function resetAll(){
@@ -371,12 +398,12 @@ function calcEval(s){
 }
 
 // ---------- 画面切り替え ----------
-const VIEWS=["home","topics","topic","mockhome","mock","formula","quiz"];
-const TABOF={home:"home",quiz:"home",topics:"topics",topic:"topics",mockhome:"mockhome",mock:"mockhome",formula:"formula"};
+const VIEWS=["home","topics","topic","mockhome","mock","formula","quiz","backup"];
+const TABOF={home:"home",quiz:"home",topics:"topics",topic:"topics",mockhome:"mockhome",mock:"mockhome",formula:"formula",backup:"home"};
 function go(v){
   VIEWS.forEach(x=>$(x).classList.toggle("hide",x!==v));
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.dataset.v===TABOF[v]));
-  if(v==="home")home();else if(v==="topics")topics();else if(v==="mockhome")mockHome();else if(v==="formula")formula();
+  if(v==="home")home();else if(v==="topics")topics();else if(v==="mockhome")mockHome();else if(v==="formula")formula();else if(v==="backup")backup();
   if(v!=="mock")clearInterval(timer);
   window.scrollTo(0,0);
 }
