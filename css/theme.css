@@ -1,0 +1,121 @@
+/* 統計検定2級 スマホ演習 ― デザイン
+   テーマ：「方眼ノートと正規分布」
+   色：方眼紙の白（paper）、統計表の濃紺（navy）、コバルト（accent）、±1σ の琥珀（amber）
+   書体：本文は端末の日本語ゴシック、数字とラベルは IBM Plex Mono（同梱・OFL） */
+@font-face{font-family:"IBM Plex Mono";font-weight:500;font-display:swap;src:url(../fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:600;font-display:swap;src:url(../fonts/ibm-plex-mono-latin-600-normal.woff2) format("woff2")}
+:root{
+  --bg:#f3f5f8;--card:#fff;--ink:#17233a;--sub:#5d687a;--line:#dde3ec;
+  --navy:#13284a;--accent:#2456a6;--accent-soft:#e4ecf8;--amber:#e2a227;--amber-soft:#fcf1d9;
+  --ok:#1f7a55;--ok-soft:#e1f2e9;--ng:#bf3a3a;--ng-soft:#fae6e4;
+  --grid:rgba(36,86,166,.075);--grid2:rgba(36,86,166,.13);
+  --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --shadow:0 1px 0 rgba(19,40,74,.04),0 6px 18px -10px rgba(19,40,74,.22);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0c1524;--card:#132036;--ink:#e6edf7;--sub:#93a1b8;--line:#243450;
+  --navy:#0a1a33;--accent:#7eb0ff;--accent-soft:#1b2d4a;--amber:#f2b844;--amber-soft:#33290f;
+  --ok:#5fd09a;--ok-soft:#14302a;--ng:#ff8a80;--ng-soft:#3a1f22;
+  --grid:rgba(126,176,255,.05);--grid2:rgba(126,176,255,.09);
+  --shadow:0 1px 0 rgba(0,0,0,.2),0 8px 20px -12px rgba(0,0,0,.6);}}
+
+/* 方眼紙：5mm の細線と 25mm の太線 */
+body{background-color:var(--bg);
+  background-image:linear-gradient(var(--grid2) 1px,transparent 1px),linear-gradient(90deg,var(--grid2) 1px,transparent 1px),
+    linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:90px 90px,90px 90px,18px 18px,18px 18px;background-position:-1px -1px;background-attachment:fixed}
+button{font-family:inherit;-webkit-tap-highlight-color:transparent}
+
+/* ---- 見出し：ホームでは正規分布の帯、ほかの画面では細い帯 ---- */
+.wrap>h1{position:relative;display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:10px 14px;border-radius:14px;
+  background:var(--navy);color:#fff;font-size:15.5px;letter-spacing:.03em;overflow:hidden;box-shadow:var(--shadow)}
+.wrap>h1::before{content:"";flex:none;width:26px;height:26px;border-radius:7px;background:#fff url(../img/mark.svg) center/18px no-repeat}
+.wrap:has(#home:not(.hide))>h1{display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;text-align:left;gap:0;min-height:190px;padding:16px 18px 16px;border-radius:20px;font-size:22px;line-height:1.3;
+  background:url(../img/hero.svg) right 4px top 12px/206px auto no-repeat,
+    linear-gradient(rgba(255,255,255,.055) 1px,transparent 1px) 0 0/18px 18px,linear-gradient(90deg,rgba(255,255,255,.055) 1px,transparent 1px) 0 0/18px 18px,
+    radial-gradient(120% 140% at 100% 0%,#2a5aa8 0%,var(--navy) 62%)}
+.wrap:has(#home:not(.hide))>h1::before{content:"STATISTICS\A GRADE 2";white-space:pre;position:absolute;left:18px;top:18px;width:auto;height:auto;background:none;border-radius:0;
+  font:600 10.5px/1.6 var(--mono);letter-spacing:.22em;color:#f2b33d}
+.wrap:has(#home:not(.hide))>h1::after{content:"N(μ, σ²) で、合格ラインの右側へ。";display:block;margin-top:2px;font-size:11.5px;font-weight:500;letter-spacing:.04em;color:rgba(255,255,255,.66)}
+
+/* ---- タブ：1本のレールに収めたセグメント ---- */
+.tabs{gap:4px;padding:4px;border-radius:14px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow)}
+.tab{border:none;background:none;border-radius:10px;padding:9px 0;color:var(--sub);font-size:13.5px;transition:background .2s,color .2s}
+.tab.on{background:var(--navy);color:#fff;box-shadow:inset 0 -2px 0 var(--amber)}
+@media (prefers-color-scheme:dark){.tab.on{background:var(--accent);color:#08162c;box-shadow:inset 0 -2px 0 var(--amber)}}
+
+/* ---- カード：左上に座標軸の目盛り ---- */
+.card,.fbox,.rev{position:relative;border-color:var(--line);box-shadow:var(--shadow)}
+.card{border-radius:16px;padding:16px}
+.card>p.small:first-child{margin-top:0;display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent)}
+.card>p.small:first-child::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--accent-soft),transparent)}
+
+/* 数字は等幅で、計器のように */
+.big-num,.score,.mtime,.pct,#cres,#cexp,.pal button,.badge,.chip b,.big.cnt b,.fbtn b{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.big-num{font-size:32px;font-weight:600;letter-spacing:-.02em}
+.score-row .small{font-size:11.5px;letter-spacing:.02em}
+.score{font-weight:600;letter-spacing:-.03em}
+
+/* 進み具合のバー：目盛りつきのゲージ */
+.bar{height:10px;border-radius:5px;background:var(--accent-soft);position:relative}
+.bar::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),rgba(255,255,255,.7) calc(10% - 1px) 10%)}
+@media (prefers-color-scheme:dark){.bar::after{background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),rgba(12,21,36,.8) calc(10% - 1px) 10%)}}
+.bar i{background:linear-gradient(90deg,var(--accent),#4f86d9);border-radius:5px}
+
+/* ---- ボタン ---- */
+.big{border-radius:13px;font-size:15.5px;letter-spacing:.02em;background:var(--navy);box-shadow:0 2px 0 #0a1830,0 8px 16px -10px rgba(19,40,74,.6);transition:transform .08s}
+.big:active:not(:disabled){transform:translateY(2px);box-shadow:0 0 0 #0a1830}
+.big.sec{background:var(--card);color:var(--accent);border:1.5px solid var(--accent-soft);box-shadow:none}
+.big.cnt{white-space:nowrap;border-width:1px}
+.big.cnt b,.chip b{background:var(--accent-soft);color:var(--accent)}
+@media (prefers-color-scheme:dark){
+  .big{background:var(--accent);color:#08162c;box-shadow:0 2px 0 #3f6db5}
+  .big.sec{background:var(--accent-soft);border-color:transparent;color:var(--accent)}}
+
+/* ---- 分野ごとの箱：上辺に分野番号の目盛り ---- */
+.wrap{counter-reset:field}
+.fbox{counter-increment:field;border-radius:14px;padding:14px 12px 10px;background:var(--card)}
+.fname{display:flex;flex-direction:column;padding-left:38px;position:relative;min-height:30px}
+.fname::before{content:counter(field,decimal-leading-zero);position:absolute;left:0;top:1px;width:30px;height:30px;border-radius:8px;
+  display:flex;align-items:center;justify-content:center;font:600 12.5px/1 var(--mono);color:var(--accent);background:var(--accent-soft)}
+.fbtn{border-radius:10px;background:var(--accent-soft);font-size:13.5px}
+.chip{border-radius:9px}
+#home>p.small{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--accent);margin:16px 2px 8px}
+
+/* ---- 問題 ---- */
+.meta{font-family:var(--mono);font-size:11.5px;letter-spacing:.04em}
+.qtext{font-size:16.5px;line-height:1.75}
+.choice{position:relative;border-radius:12px;padding:13px 14px 13px 44px;transition:border-color .15s,background .15s}
+.choice::before{content:"";position:absolute;left:14px;top:50%;width:18px;height:18px;margin-top:-9px;border-radius:50%;border:1.5px solid var(--line);background:var(--bg)}
+.choice.ok::before{border-color:var(--ok);background:var(--ok) url(../img/ok.svg) center/12px no-repeat}
+.choice.ng::before{border-color:var(--ng);background:var(--ng) url(../img/ng.svg) center/10px no-repeat}
+.choice.sel::before{border:5px solid var(--accent)}
+.exp{border-radius:12px;border-left:4px solid transparent}
+.exp.ok{border-left-color:var(--ok)}.exp.ng{border-left-color:var(--ng)}
+.mark.on{border-color:var(--amber);background:var(--amber-soft);color:#8c5d00}
+@media (prefers-color-scheme:dark){.mark.on{color:var(--amber)}}
+
+/* ---- 模試・バッジ・トレンド ---- */
+.mtime{color:var(--accent)}
+.pal button{border-radius:8px}
+.pal button.done{background:var(--navy);color:#fff;border-color:var(--navy)}
+@media (prefers-color-scheme:dark){.pal button.done{background:var(--accent);color:#08162c;border-color:var(--accent)}}
+.trend{border-bottom:1.5px solid var(--ink)}
+.trend i{background:var(--ng);opacity:.75}.trend i.ok{background:var(--accent);opacity:.9}
+.line60{border-top:1.5px dashed var(--amber)}
+.badge.s3{background:var(--ok-soft);color:var(--ok)}
+.subtabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+@media (prefers-color-scheme:dark){.subtabs button.on{background:var(--accent);color:#08162c;border-color:var(--accent)}}
+.qt th{font-family:var(--mono);font-size:.92em}
+
+/* ---- 電卓 ---- */
+.fab{background:var(--navy);color:#fff;font-family:var(--mono);letter-spacing:.08em;box-shadow:0 0 0 3px var(--bg),0 8px 18px rgba(19,40,74,.35)}
+.fab::before{content:"Σ ";color:var(--amber)}
+@media (prefers-color-scheme:dark){.fab{background:var(--accent);color:#08162c}}
+.sheet-in{border-radius:22px 22px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.18)}
+.cdisp{background:var(--navy);color:#fff;border-radius:12px;font-family:var(--mono)}
+#cres{color:#f2b33d}
+.keys button{border-radius:12px;font-family:var(--mono);font-weight:500}
+.keys button.eq{background:var(--amber);border-color:var(--amber);color:#2a1d00}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
