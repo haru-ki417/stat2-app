@@ -1,10 +1,10 @@
 // オフラインで使うためのサービスワーカー
 // まず保存してある版を表示し、つながっていれば裏で最新版を取りに行く（次に開いたときに新しい版になる）
-const CACHE = "stat2-v9";
+const CACHE = "stat2-v10";
 const FILES = [
   "./css/theme.css", "./css/wide.css", "./js/keys.js", "./img/hero.svg", "./img/mark.svg", "./img/ng.svg", "./img/ok.svg", "./fonts/ibm-plex-mono-latin-500-normal.woff2", "./fonts/ibm-plex-mono-latin-600-normal.woff2",
   "./", "./index.html", "./manifest.webmanifest",
-  "./css/style.css", "./js/tables.js", "./js/topics.js", "./js/questions.js", "./js/drills.js", "./js/app.js",
+  "./css/style.css", "./js/tables.js", "./js/topics.js", "./js/questions.js", "./js/drills.js", "./js/sync.js", "./js/app.js",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png"
 ];
 
