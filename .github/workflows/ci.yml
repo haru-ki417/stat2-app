@@ -18,6 +18,8 @@ jobs:
           node-version: 20
       - name: 知識問題の形・計算の部品・全パターンを 5000 回ずつ生成
         run: node tests/check.mjs 5000
+      - name: 端末の同期で記録が消えない・二重に数えない
+        run: node tests/sync.mjs
 
   browser:
     name: スマホ幅のブラウザーで動かす
@@ -33,3 +35,5 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: 解答・分野別・公式・オフライン起動まで通す
         run: python tests/smoke.py
+      - name: 2台の端末で同期する
+        run: python tests/sync_browser.py

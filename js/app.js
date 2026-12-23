@@ -1,14 +1,15 @@
-// 画面・出題・採点・成績の保存（成績は端末の localStorage だけに置く）
+// 画面・出題・採点・成績の保存（成績は端末の localStorage に置く。同期を設定したときだけ js/sync.js が本人の GitHub にも置く）
 
 // ---------- 保存 ----------
 const KEY="stat2_v1";
 let S={};
 try{const r=localStorage.getItem(KEY);if(r)S=JSON.parse(r)||{};}catch(e){}
 // st: 知識問題ごと [正解, 解答]／dr: 分野ごとの計算／gp: 計算パターンごと／tp: 項目ごと
-// mk: チェックした問題（知識は "k番号"、計算は問題そのものを保存）／gl: 計算パターンごとの直近の正誤（1/0）／srs: 知識問題の復習 [段階, 次に出す日]／log: 直近の解答 [分野, 正誤]／mock: 模試の記録／cur: 途中の模試
+// mk: チェックした問題（知識は "k番号"、計算は問題そのものを保存）／gl: 計算パターンごとの直近の正誤（1/0）／srs: 知識問題の復習 [段階, 次に出す日]／log: 直近の解答 [分野, 正誤]／mock: 模試の記録／cur: 途中の模試／rs: リセット・読み込みをした時刻（同期用）
 function initS(){["st","dr","gp","tp","srs","gl","mk"].forEach(k=>S[k]=S[k]||{});["log","mock","wrong"].forEach(k=>S[k]=S[k]||[]);}
 initS();
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+function store(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+function save(){store();Sync.changed();}
 const today=()=>{const d=new Date();return Math.floor((d.getTime()-d.getTimezoneOffset()*60000)/864e5);};
 // 旧版の「間違えた問題」は今日の復習に移す
 function migrate(){S.wrong.forEach(id=>{if(!S.srs[id])S.srs[id]=[0,today()];});S.wrong=[];}
@@ -107,20 +108,48 @@ function home(){
     <button class="fbtn" onclick="start({mode:'g',fid:'${f.id}',n:10})">計算 ${ng}種<b>${pc(d[0],d[1])}</b></button></div>
     <div class="row chips">${filterBtns({fid:f.id},"chip")}</div></div>`;
   });
-  h+=`<button class="link" onclick="go('backup')">記録の引き継ぎ・控え</button><br><button class="link" onclick="resetAll()">成績をリセット</button><span id="rs" class="small"></span>`;
-  $("home").innerHTML=h;
+  h+=`<button class="link" onclick="go('backup')">端末の同期・記録の引き継ぎ</button> <span id="sys" class="small"></span><br><button class="link" onclick="resetAll()">成績をリセット</button><span id="rs" class="small"></span>`;
+  $("home").innerHTML=h;syncStatus();
+}
+// ---------- 端末の同期 ----------
+const KEYURL="https://github.com/settings/personal-access-tokens/new?name=shikaku-app-sync&description="+encodeURIComponent("資格アプリの成績の同期（Gists だけ）")+"&expires_in=366&gists=write";
+function syncStatus(){if($("sys"))$("sys").textContent=Sync.on()?Sync.text():"";if($("sym"))$("sym").textContent=Sync.text();}
+function syncCard(){
+  const on=Sync.on();
+  $("sync").innerHTML=`<p style="margin:0 0 6px"><b>端末の同期</b>${on?` <span class="badge s3">オン</span>`:""}</p>`+(on?
+   `<p class="small" style="margin:0 0 8px">開いたときと、解いて少したったときに自動で合わせます。もう1台でも同じキーを入れてください。</p>
+   <button class="big sec" id="syn">今すぐ同期</button>
+   <details class="small"><summary>キーを入れ直す・同期をやめる</summary>${syncForm("キーを入れ直す")}<button class="link" id="syoff">この端末の同期をやめる</button></details>`:
+   `<p class="small" style="margin:0 0 8px">スマホとタブレットなどで、成績・復習・★チェック・途中の模試を自動で合わせます。両方で解いた分は足し合わせます。</p>
+   <ol class="small steps"><li><a href="${KEYURL}" target="_blank" rel="noopener">GitHub でキーを作る</a>（ログインして、いちばん下の「Generate token」を押す）</li><li>出てきた github_pat_ で始まるキーをコピーして、下に貼り付ける</li><li>もう1台でも、この画面に同じキーを貼り付ける</li></ol>
+   ${syncForm("同期を始める")}
+   <p class="small" style="margin:6px 0 0">記録は自分の GitHub の「シークレット Gist」に置きます（検索には出ませんが、URL を知っている人は見られます）。キーはこの端末の中だけに保存します。人に見せたり、共用の端末に入れたりしないでください。</p>`)+
+   `<p class="small" id="sym" style="margin:6px 0 0"></p>`;
+  $("syf").onsubmit=e=>{e.preventDefault();if(Sync.connect($("syk").value))syncCard();};
+  if(on){$("syn").onclick=()=>Sync.run();$("syoff").onclick=function(){if(!this.dataset.arm){this.dataset.arm=1;this.textContent="もう一度押すと、この端末の同期をやめます";return;}Sync.disconnect();syncCard();};}
+  syncStatus();
+}
+const syncForm=b=>`<form id="syf"><input id="syu" type="text" name="username" value="資格アプリ同期" autocomplete="username" readonly hidden><input id="syk" type="password" name="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" placeholder="github_pat_…" aria-label="同期のキー"><button class="big sec">${b}</button></form>`;
+// ほかの端末の分を取り込んだあと、見ている画面だけ新しくする（問題を解いている途中の画面はそのまま）
+function applySync(o){
+  const cur=JSON.stringify(S.cur||null);S=o;initS();store();
+  const v=VIEWS.find(x=>!$(x).classList.contains("hide"));
+  if(v==="home")home();else if(v==="topics")topics();else if(v==="mockhome")mockHome();
+  else if(v==="mock"&&cur!=="null"&&cur!==JSON.stringify(S.cur||null)){if(S.cur)mockRender();else go("mockhome");}
 }
 // ---------- 記録の引き継ぎ（機種変更・別のブラウザーへ／念のための控え） ----------
 const toCode=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o))));
 const fromCode=t=>JSON.parse(decodeURIComponent(escape(atob(String(t).replace(/\s+/g,"")))));
 function backup(){
   $("backup").innerHTML=`<button class="link" onclick="go('home')">← 学習へ</button>
+  <div class="card" id="sync"></div>
   <div class="card"><p style="margin:0 0 6px"><b>記録の引き継ぎ・控え</b></p>
-   <p class="small" style="margin:0 0 8px">成績はこの端末のブラウザーの中にだけ保存されています。「コードを作る」で出た文字列をコピーし、新しい端末のこの画面に貼り付けて「読み込む」を押すと、記録を移せます。メモアプリなどに貼っておけば、念のための控えにもなります。</p>
+   <p class="small" style="margin:0 0 8px">同期を使わずに移すときや、控えを残すときに使います。「コードを作る」で出た文字列をコピーし、新しい端末のこの画面に貼り付けて「読み込む」を押すと、記録を移せます。メモアプリなどに貼っておけば、念のための控えにもなります。</p>
    <button class="big sec" id="bk">コードを作る</button>
    <textarea id="bkt" rows="4" placeholder="ここにコードが出ます／新しい端末ではここに貼り付け" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
    <div class="row"><button class="big sec" id="cp">コピー</button><button class="big sec" id="rd">読み込む</button></div>
    <p class="small" id="bkm" style="margin:4px 0 0"></p></div>`;
+  syncCard();
   const msg=t=>$("bkm").textContent=t,rd=$("rd"),disarm=()=>{delete rd.dataset.arm;rd.textContent="読み込む";};
   $("bkt").oninput=disarm;
   $("bk").onclick=()=>{$("bkt").value=toCode(S);disarm();msg("コードを作りました。全部コピーして、新しい端末や控えに貼り付けてください。");};
@@ -129,14 +158,14 @@ function backup(){
     let o;try{o=fromCode($("bkt").value);if(!o||typeof o!=="object"||!o.st||typeof o.st!=="object")throw 0;}
     catch(e){disarm();msg("コードを読み込めませんでした。途中で切れずに全部コピーできているか確かめてください。");return;}
     if(!rd.dataset.arm){rd.dataset.arm=1;rd.textContent="もう一度押すと読み込みます";
-      msg(`このコードの記録（解いた知識問題 ${Object.keys(o.st).length}問・模擬試験 ${(o.mock||[]).length}回）で、この端末の今の記録（${Object.keys(S.st).length}問・${S.mock.length}回）を置き換えます。`);return;}
-    S=o;initS();migrate();save();disarm();msg("読み込みました。");
+      msg(`このコードの記録（解いた知識問題 ${Object.keys(o.st).length}問・模擬試験 ${(o.mock||[]).length}回）で、この端末の今の記録（${Object.keys(S.st).length}問・${S.mock.length}回）を置き換えます。${Sync.on()?"同期しているほかの端末の記録も置き換わります。":""}`);return;}
+    S=o;initS();migrate();S.rs=Date.now();save();disarm();msg("読み込みました。");
   };
 }
 let confirmReset=false;
 function resetAll(){
-  if(!confirmReset){confirmReset=true;$("rs").textContent=" もう一度押すとすべての記録を消します";return;}
-  S={st:{},dr:{},gp:{},tp:{},srs:{},gl:{},mk:{},log:[],mock:[],wrong:[]};save();confirmReset=false;home();
+  if(!confirmReset){confirmReset=true;$("rs").textContent=" もう一度押すとすべての記録を消します"+(Sync.on()?"（同期しているほかの端末の記録も）":"");return;}
+  S={st:{},dr:{},gp:{},tp:{},srs:{},gl:{},mk:{},log:[],mock:[],wrong:[],rs:Date.now()};save();confirmReset=false;home();
 }
 
 // ---------- 範囲チェック ----------
@@ -409,8 +438,10 @@ function go(v){
 }
 document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{if(S.cur&&TABOF[t.dataset.v]!=="mockhome"){/* 模試の途中でも他の画面へ移れる（時間は進む） */}go(t.dataset.v);});
 document.querySelectorAll("#calc [data-k]").forEach(b=>b.onclick=()=>calcKey(b.dataset.k));
-save();
+store();
 go("home");
+Sync.init({key:KEY,file:"stat2-app-sync.json",name:"統計検定2級アプリ",get:()=>S,set:applySync,onStatus:syncStatus,
+  rule:{counters:["st","dr","gp","tp"],total:"tp",logMax:800,mockMax:50,srsDay:v=>v[1]-IV[v[0]]}});
 // オフライン対応（ホーム画面アプリ用）
 if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")){
   window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{});});

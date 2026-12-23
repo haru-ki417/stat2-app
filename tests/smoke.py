@@ -134,14 +134,14 @@ with sync_playwright() as p:
     check("今日の復習（0問）" not in page.inner_text("#home"), "間違えた問題が今日の復習に入る")
 
     # 記録の引き継ぎ：コードを作る → 記録を消す → 読み込むと元に戻る（消えた記録を戻せる）
-    page.click("text=記録の引き継ぎ・控え")
+    page.click("#home >> text=端末の同期・記録の引き継ぎ")
     page.click("#bk")
     code = page.input_value("#bkt")
     check(len(code) > 20, "記録の引き継ぎでコードが作れる")
     page.click("#backup >> text=← 学習へ")
     page.click("text=成績をリセット"); page.click("text=成績をリセット")
     check(page.evaluate("Object.keys(JSON.parse(localStorage.getItem('stat2_v1')).st).length") == 0, "リセットで記録が消える")
-    page.click("text=記録の引き継ぎ・控え")
+    page.click("#home >> text=端末の同期・記録の引き継ぎ")
     page.fill("#bkt", "こわれたコード")
     page.click("#rd")
     check("読み込めませんでした" in page.inner_text("#bkm"), "こわれたコードは読み込まない")
