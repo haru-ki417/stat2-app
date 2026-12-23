@@ -1,6 +1,6 @@
 // オフラインで使うためのサービスワーカー
 // まず保存してある版を表示し、つながっていれば裏で最新版を取りに行く（次に開いたときに新しい版になる）
-const CACHE = "stat2-v10";
+const CACHE = "stat2-v11";
 const FILES = [
   "./css/theme.css", "./css/wide.css", "./js/keys.js", "./img/hero.svg", "./img/mark.svg", "./img/ng.svg", "./img/ok.svg", "./fonts/ibm-plex-mono-latin-500-normal.woff2", "./fonts/ibm-plex-mono-latin-600-normal.woff2",
   "./", "./index.html", "./manifest.webmanifest",
@@ -15,7 +15,8 @@ self.addEventListener("install", e => {
 self.addEventListener("activate", e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      // 同じ github.io に置いたほかのアプリの保存分は消さない
+      .then(keys => Promise.all(keys.filter(k => k.startsWith("stat2-") && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
